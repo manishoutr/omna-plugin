@@ -73,3 +73,25 @@ def test_ordinary_text_that_starts_like_a_token_is_left_alone() -> None:
         "gsk_ too short",
     ):
         assert session.mask_text(text).masked == text, text
+
+
+def test_a_bare_prefix_with_nothing_after_it_is_left_alone() -> None:
+    """The shape rules need the value, not the prefix: a vendor prefix on its
+    own, or followed by a stub too short to be a key, is ordinary text."""
+    session = MaskingSession()
+    for text in (
+        "pypi-",
+        "pypi-AgEIcHlwaS5vcmc",
+        "github_pat_",
+        "github_pat_11ABCDEFG",
+        "gsk_",
+        "hf_",
+        "npm_",
+        "ntn_",
+        "secret_",
+        "r8_",
+        "SG.",
+        "sk-proj-",
+        "sk-ant-",
+    ):
+        assert session.mask_text(text).masked == text, text
