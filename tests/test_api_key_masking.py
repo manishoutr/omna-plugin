@@ -41,3 +41,35 @@ def test_the_same_fine_grained_token_keeps_one_stand_in():
     token = first.split("token ")[1].split(" here")[0]
     assert secret not in first and secret not in second
     assert token in second
+
+
+# Vendors whose keys the engine does not recognise (found 2026-12-13). Each
+# value is invented and shaped like the vendor's own documented format.
+MISSED_VENDOR_KEYS = [
+    ("groq", "gsk_" + "AbCdEfGhIjKlMnOpQrStUvWxYz" * 2),
+    ("linear", "lin_api_" + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"),
+    ("perplexity", "pplx-" + "0123456789abcdef" * 3),
+    ("replicate", "r8_" + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"),
+    ("notion", "ntn_" + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefgh"),
+    ("pypi", "pypi-AgEIcHlwaS5vcmc" + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefghij"),
+    ("discord", "MTAxMjM0NTY3ODkw" + "MTIzNDU2Nw" + "." + "GaBcDe" + "." + "FgHiJkLmNoPqRsTuVwXyZaBcDe" + "FgHiJkLmNoPqRs"),
+]
+
+
+@pytest.mark.parametrize("label,secret", MISSED_VENDOR_KEYS)
+def test_current_vendor_token_shapes_are_masked(label: str, secret: str) -> None:
+    session = MaskingSession()
+    result = session.mask_text(f"the {label} key is {secret} here")
+    assert secret not in result.masked, f"{label} key was not masked"
+    assert f"the {label} key is " in result.masked
+
+
+def test_ordinary_text_that_starts_like_a_token_is_left_alone() -> None:
+    session = MaskingSession()
+    for text in (
+        "the secret_santa list is ready",
+        "a pypi-AgEIcHlwaS5vcmc mirror exists",
+        "r8_ is a short prefix",
+        "gsk_ too short",
+    ):
+        assert session.mask_text(text).masked == text, text
