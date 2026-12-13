@@ -1901,7 +1901,20 @@ def _exact_not_value(text: str, a: int, b: int, entity) -> bool:
 # If the engine learns it later, this adds nothing: a span is only added where
 # the engine reported none for the same text.
 _MISSED_SECRET_SHAPES = (
+    # GitHub's fine-grained personal access token.
     ("GITHUB_TOKEN", re.compile(r"\bgithub_pat_[A-Za-z0-9]{20,}_[A-Za-z0-9]{20,}\b")),
+    # Other vendors' current shapes, each anchored on a prefix the vendor gives
+    # its own keys, so ordinary text cannot look like one (prefixes and lengths
+    # from the public key-format catalogue at apikey.tools/api-key-formats,
+    # read 2026-12-13; lengths are left loose on purpose, a vendor may add to
+    # them without changing the prefix).
+    ("GROQ_KEY", re.compile(r"\bgsk_[A-Za-z0-9]{40,}\b")),
+    ("LINEAR_KEY", re.compile(r"\blin_api_[A-Za-z0-9]{30,}\b")),
+    ("PERPLEXITY_KEY", re.compile(r"\bpplx-[a-f0-9]{40,}\b")),
+    ("REPLICATE_KEY", re.compile(r"\br8_[A-Za-z0-9]{30,}\b")),
+    ("NOTION_TOKEN", re.compile(r"\b(?:secret_|ntn_)[A-Za-z0-9]{36,50}\b")),
+    ("PYPI_TOKEN", re.compile(r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{40,}\b")),
+    ("DISCORD_BOT_TOKEN", re.compile(r"\b[MNO][A-Za-z0-9_-]{20,30}\.[A-Za-z0-9_-]{5,10}\.[A-Za-z0-9_-]{20,45}\b")),
 )
 
 
