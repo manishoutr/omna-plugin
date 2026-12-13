@@ -1005,6 +1005,8 @@ class MaskingSession:
             # never a name (#6). One-way: only drops, never adds (lesson 98).
             raw = _drop_not_values(text, raw, issued=lambda t: t in self._token_to_value or t in self._secret_token_to_value or (_FROM_EXTENSION.get() and _ext_shaped(t)))
             audit = raw.get("audit") or []
+        raw = _add_missed_secret_shapes(text, raw)
+        audit = raw.get("audit") or []
         if only is not None:
             # L6 events line up with spans one to one: keep the same ones.
             keep = [i for i, sp in enumerate(raw["spans"])
@@ -1889,6 +1891,42 @@ def _exact_not_value(text: str, a: int, b: int, entity) -> bool:
     if _SECRET_LABEL.search(text[text.rfind("\n", 0, a) + 1:a]) or _SECRET_LABEL.search(text[max(0, a - 40):a]):
         return False                                 # "wifi password: <kind>" is the secret
     return (seg in _CODE_LITERALS and entity == "PERSON") or seg in OMNA_KINDS
+
+
+# ------------------------------------------------- shapes the engine does not know
+# GitHub's fine-grained personal access tokens (``github_pat_...``, the default
+# kind since 2022) are not caught by the engine's GitHub detector, which knows
+# ghp_/gho_/ghu_/ghs_/ghr_. Such a token can push to a repository, so Omna masks
+# this shape itself, before the engine's spans are rebuilt (found 2026-12-13).
+# If the engine learns it later, this adds nothing: a span is only added where
+# the engine reported none for the same text.
+_MISSED_SECRET_SHAPES = (
+    ("GITHUB_TOKEN", re.compile(r"\bgithub_pat_[A-Za-z0-9]{20,}_[A-Za-z0-9]{20,}\b")),
+)
+
+
+def _add_missed_secret_shapes(text: str, raw: dict) -> dict:
+    """Add spans for secret shapes the engine does not recognise. One-way: it
+    only adds, never drops, and never over a span the engine already reported."""
+    spans = list(raw.get("spans") or [])
+    taken = [(s["start"], s["end"]) for s in spans]
+    added: list[dict] = []
+    for kind, rx in _MISSED_SECRET_SHAPES:
+        for m in rx.finditer(text):
+            a = len(text[:m.start()].encode("utf-8", "surrogatepass"))
+            b = len(text[:m.end()].encode("utf-8", "surrogatepass"))
+            if any(a < e and s < b for s, e in taken):
+                continue
+            added.append({"start": a, "end": b, "entity": kind, "layer": "L2", "confidence": 1.0,
+                          "validated": False, "cluster": len(taken) + len(added),
+                          "token": f"[REDACTED:{kind}]"})
+    if not added:
+        return raw
+    audit = list(raw.get("audit") or [])
+    for sp in added:
+        audit.append({"entity": sp["entity"], "layer": sp["layer"], "risk": "direct_identifier",
+                      "action": "tokenized", "confidence": 1.0, "span_hash": ""})
+    return {**raw, "spans": spans + added, "audit": audit}
 
 
 def _spans_in_chars(text: str, spans: list[dict]) -> list[dict]:
